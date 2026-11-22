@@ -1,0 +1,131 @@
+# NVIDIA Isaac Sim + Isaac Lab - Docker Compose
+# Production-ready configuration for GPU-accelerated robotics simulation
+#
+# Prerequisites:
+#   - Docker Engine >= 26.0.0
+#   - Docker Compose >= 2.25.0
+#   - NVIDIA Container Toolkit installed
+#   - NVIDIA GPU with RTX support
+#
+# Usage:
+#   ./install.sh   # One-time setup
+#   ./run.sh       # Launch Isaac Sim container
+
+# Extension fields reused across services
+x-default-isaac-lab-volumes: &default-isaac-lab-volumes
+  # Isaac Sim cache volumes (persist shaders, kits, etc.)
+  - type: volume
+    source: isaac-cache-kit
+    target: ${DOCKER_ISAACSIM_ROOT_PATH:-/isaac-sim}/kit/cache
+  - type: volume
+    source: isaac-data-kit
+    target: ${DOCKER_ISAACSIM_ROOT_PATH:-/isaac-sim}/kit/data
+  - type: volume
+    source: isaac-cache-ov
+    target: ${DOCKER_USER_HOME:-/root}/.cache/ov
+  - type: volume
+    source: isaac-cache-pip
+    target: ${DOCKER_USER_HOME:-/root}/.cache/pip
+  - type: volume
+    source: isaac-cache-gl
+    target: ${DOCKER_USER_HOME:-/root}/.cache/nvidia/GLCache
+  - type: volume
+    source: isaac-cache-compute
+    target: ${DOCKER_USER_HOME:-/root}/.nv/ComputeCache
+  # Logs and config
+  - type: volume
+    source: isaac-logs
+    target: ${DOCKER_USER_HOME:-/root}/.nvidia-omniverse/logs
+  - type: volume
+    source: isaac-carb-logs
+    target: ${DOCKER_ISAACSIM_ROOT_PATH:-/isaac-sim}/kit/logs/Kit/Isaac-Sim
+  - type: volume
+    source: isaac-data
+    target: ${DOCKER_USER_HOME:-/root}/.local/share/ov/data
+  - type: volume
+    source: isaac-docs
+    target: ${DOCKER_USER_HOME:-/root}/Documents
+  # Project source bind mount (live code reload)
+  - type: bind
+    source: ./src
+    target: ${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}/src
+  # Persistent volumes for generated artifacts
+  - type: volume
+    source: isaac-lab-logs
+    target: ${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}/logs
+  - type: volume
+    source: isaac-lab-data
+    target: ${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}/data_storage
+  # Bash history persistence
+  - type: bind
+    source: .isaac-sim-docker-history
+    target: ${DOCKER_USER_HOME:-/root}/.bash_history
+
+x-default-isaac-lab-environment: &default-isaac-lab-environment
+  - ISAACSIM_PATH=${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}/_isaac_sim
+  - OMNI_KIT_ALLOW_ROOT=1
+  - ACCEPT_EULA=${ACCEPT_EULA:-Y}
+  - PRIVACY_CONSENT=${PRIVACY_CONSENT:-Y}
+  - ISAACLAB_PATH=${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}
+
+x-default-isaac-lab-deploy: &default-isaac-lab-deploy
+  resources:
+    reservations:
+      devices:
+        - driver: nvidia
+          count: all
+          capabilities: [gpu]
+
+services:
+  # Main Isaac Sim + Isaac Lab service
+  isaac-sim-lab:
+    init: true
+    profiles:
+      - "isaac-sim"
+      - "isaac-lab"
+      - "all"
+    env_file:
+      - .env.base
+    build:
+      context: ./
+      dockerfile: ./docker/Dockerfile
+      args:
+        - ISAACSIM_BASE_IMAGE_ARG=${ISAACSIM_BASE_IMAGE:-nvcr.io/nvidia/isaac-sim}
+        - ISAACSIM_VERSION_ARG=${ISAACSIM_VERSION:-6.2.0}
+        - ISAACSIM_ROOT_PATH_ARG=${DOCKER_ISAACSIM_ROOT_PATH:-/isaac-sim}
+        - ISAACLAB_PATH_ARG=${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}
+        - DOCKER_USER_HOME_ARG=${DOCKER_USER_HOME:-/root}
+    image: isaac-sim-lab:latest
+    container_name: isaac-sim-lab
+    environment: *default-isaac-lab-environment
+    volumes: *default-isaac-lab-volumes
+    network_mode: host
+    deploy: *default-isaac-lab-deploy
+    # Keep container running for interactive use
+    entrypoint: ["bash"]
+    stdin_open: true
+    tty: true
+    # Health check to verify Isaac Sim is responsive
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /isaac-sim/_isaac_sim/kit/version.txt || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  # Isaac Sim cache volumes
+  isaac-cache-kit:
+  isaac-data-kit:
+  isaac-cache-ov:
+  isaac-cache-pip:
+  isaac-cache-gl:
+  isaac-cache-compute:
+  # Logging and data volumes
+  isaac-logs:
+  isaac-carb-logs:
+  isaac-data:
+  isaac-docs:
+  # Project data volumes
+  isaac-lab-logs:
+  isaac-lab-data:

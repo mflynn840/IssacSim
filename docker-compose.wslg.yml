@@ -1,0 +1,16 @@
+# WSLg display forwarding for Isaac Sim running in Docker under WSL2.
+# WSLg does not require the host .Xauthority file mounted into the container.
+services:
+  isaac-sim-lab:
+    environment:
+      DISPLAY: ${DISPLAY}
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-wayland-0}
+      XDG_RUNTIME_DIR: /mnt/wslg/runtime-dir
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - type: bind
+        source: /tmp/.X11-unix
+        target: /tmp/.X11-unix
+      - type: bind
+        source: /mnt/wslg
+        target: /mnt/wslg

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.11-slim
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends \
+            git gcc g++ && \
+            rm -rf /var/lib/apt/lists/*
+
+      - name: Install Python dependencies
+        run: |
+          pip install --no-cache-dir pytest pytest-cov pytest-mock numpy
+
+      - name: Run unit tests
+        run: |
+          PYTHONPATH=src pytest tests/ -v --cov=src --cov-report=term-missing
+
+  lint:
+    runs-on: ubuntu-latest
+    container:
+      image: python:3.11-slim
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install linting tools
+        run: |
+          pip install --no-cache-dir flake8
+
+      - name: Run flake8 linting
+        run: |
+          flake8 src/ tests/ --max-line-length=100 --ignore=E203,W503
