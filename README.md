@@ -60,14 +60,22 @@ IssacSim/
 ## Prerequisites
 
 - NVIDIA GPU with RTX support
-- NVIDIA drivers installed (check with `nvidia-smi`)
-- Docker Engine >= 26.0.0
-- Docker Compose >= 2.25.0
-- NVIDIA Container Toolkit
+- Windows 11 with the Isaac Sim 6.2 workstation package for WSL2 use, or
+- Native Ubuntu 22.04/24.04 with NVIDIA drivers, Docker Engine >= 26.0.0, Docker Compose >= 2.25.0, and NVIDIA Container Toolkit
 
 ## Quick Start
 
-### 1. One-time installation
+### 1. WSL2 on Windows
+
+Install the Isaac Sim 6.2 Windows standalone package from NVIDIA and extract it to:
+
+```text
+%LOCALAPPDATA%\IsaacSim\6.2.0
+```
+
+Keep about 50 GB free while installing. The WSL launcher detects `python.bat` in that location and runs the demo in native Windows Isaac Sim, which uses the Windows NVIDIA Vulkan driver. To use another install location, set `ISAACSIM_WINDOWS_ROOT` to its Windows or WSL path.
+
+### 2. Native Ubuntu with Docker
 
 ```bash
 cd /home/michael/AI/IssacSim
@@ -75,18 +83,19 @@ chmod +x install.sh run.sh
 ./install.sh
 ```
 
-This script:
-- Verifies Docker and NVIDIA Container Toolkit
-- Pulls the Isaac Sim base image from NVIDIA NGC
-- Builds the project Docker image
-- Installs uv if needed and sets up a local Python virtual environment for testing
-- Makes `run.sh` executable
+This setup builds the Isaac Sim container and local test environment. The Isaac Sim container is supported on native Linux; WSL2 Docker GPU passthrough does not provide the Vulkan driver needed by Isaac Sim's RTX renderer.
 
-### 2. Launch Isaac Sim
+### 3. Launch Isaac Sim
 
 ```bash
-# Start the container and open the spinning cube demo in Isaac Sim
+# Start the target-and-hole demo in Isaac Sim
 ./run.sh
+
+# Explicitly launch the original roaming rover scene
+./run.sh demo
+
+# Launch the target-and-hole demo
+./run.sh demo2
 
 # Start only the container in detached mode
 ./run.sh up
@@ -102,17 +111,23 @@ Once inside the container, you can run Isaac Sim directly:
 ./isaac-sim.sh --help
 ```
 
-### 3. Run the spinning cube demo
+### 4. Run a rover demo
 
 ```bash
-# Run the demo until the simulator window is closed or Ctrl+C is pressed
-./run.sh demo
+# Default: the rover searches for a bright object and pushes it into a hole
+./run.sh
 
-# Run the demo for a fixed duration
-./run.sh demo 30
+# Same scene by name; run until the simulator window is closed or Ctrl+C
+./run.sh demo2
+
+# Run the target-and-hole scene for a fixed duration
+./run.sh demo2 30
+
+# Keep the original roaming rover scene
+./run.sh demo
 ```
 
-The default `./run.sh` starts or reuses the single Compose container, then opens Isaac Sim with a bright cyan-blue cube spinning while a camera orbits it. The demo stays open until you close the simulator window or press Ctrl+C. On WSL2, the launcher detects WSLg and forwards its display sockets; on a regular Linux desktop it uses X11 and `.Xauthority`.
+The default `./run.sh` opens a small rover that searches for an orange target, lines up behind it, and nudges it into a glowing hole. It celebrates by wandering off while the next target appears. The rover's intentionally wobbly behavior is scripted, not a trained RL model. The demo stays open until you close the simulator window or press Ctrl+C. Use `./run.sh demo` for the original roaming rover scene. WSL2 launches the native Windows workstation package; native Linux uses Docker and the local X11 display.
 
 For remote or headless hosts, use livestreaming:
 

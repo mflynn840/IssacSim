@@ -62,7 +62,10 @@ x-default-isaac-lab-volumes: &default-isaac-lab-volumes
     target: ${DOCKER_USER_HOME:-/root}/.bash_history
 
 x-default-isaac-lab-environment: &default-isaac-lab-environment
-  - ISAACSIM_PATH=${DOCKER_ISAACLAB_PATH:-/workspace/isaaclab}/_isaac_sim
+  - ISAACSIM_PATH=${DOCKER_ISAACSIM_ROOT_PATH:-/isaac-sim}
+  # Isaac Sim needs Vulkan/RTX driver libraries as well as CUDA compute.
+  - NVIDIA_VISIBLE_DEVICES=all
+  - NVIDIA_DRIVER_CAPABILITIES=all
   - OMNI_KIT_ALLOW_ROOT=1
   - ACCEPT_EULA=${ACCEPT_EULA:-Y}
   - PRIVACY_CONSENT=${PRIVACY_CONSENT:-Y}
@@ -107,7 +110,7 @@ services:
     tty: true
     # Health check to verify Isaac Sim is responsive
     healthcheck:
-      test: ["CMD-SHELL", "test -f /isaac-sim/_isaac_sim/kit/version.txt || exit 1"]
+      test: ["CMD-SHELL", "test -x \"$${ISAACSIM_PATH}/python.sh\" || test -x \"$${ISAACSIM_PATH}/_isaac_sim/python.sh\" || test -x /workspace/isaaclab/_isaac_sim/python.sh"]
       interval: 30s
       timeout: 10s
       retries: 3

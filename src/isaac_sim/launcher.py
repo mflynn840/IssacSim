@@ -15,8 +15,11 @@ import logging
 from typing import Optional, Callable, Any
 
 try:
-    from omni.isaac.kit import SimulationApp
+    from isaacsim import SimulationApp
 except ImportError:
+    try:
+        from omni.isaac.kit import SimulationApp
+    except ImportError:
         SimulationApp = None  # type: ignore[assignment]
 
 logger = logging.getLogger("isaac_sim.launcher")
@@ -76,10 +79,7 @@ class IsaacSimLauncher:
             If Isaac Sim cannot be imported or initialized.
         """
         if SimulationApp is None:
-            logger.error(
-                "Failed to import omni.isaac.kit. "
-                "Ensure Isaac Sim is installed and sourced (source ./isaac-sim.sh)."
-            )
+            logger.error("Failed to import Isaac Sim's SimulationApp API.")
             raise RuntimeError("Isaac Sim Python API not available")
 
         config = {
